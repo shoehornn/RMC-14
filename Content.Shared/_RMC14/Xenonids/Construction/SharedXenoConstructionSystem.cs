@@ -618,7 +618,10 @@ public sealed partial class SharedXenoConstructionSystem : EntitySystem
             if (plasmaMult > 0f && plasmaMult != 1f)
                 cost = Math.Ceiling(cost.Float() * plasmaMult);
 
-            var deleteDesignNodePlasmaCost = GetDeleteDesignNodePlasmaCost(xeno);
+            var deleteDesignNodePlasmaCost = 0;
+            if (IsReplacingDesignNode(xeno.Owner, coordinates, args.StructureId))
+                deleteDesignNodePlasmaCost = GetDeleteDesignNodePlasmaCost(xeno);
+
             if (!_xenoPlasma.TryRemovePlasmaPopup(xeno.Owner, cost + deleteDesignNodePlasmaCost))
                 return;
         }
@@ -764,6 +767,27 @@ public sealed partial class SharedXenoConstructionSystem : EntitySystem
         }
 
         return 0;
+    }
+
+    private bool IsReplacingDesignNode(EntityUid xeno, EntityCoordinates coordinates, EntProtoId structureId)
+    {
+        if (!_prototype.TryIndex(structureId, out var proto) ||
+            !proto.HasComponent<DesignNodeComponent>())
+        {
+            return false;
+        }
+
+        using var existingNodes = _rmcMap.GetAnchoredEntitiesEnumerator<DesignNodeComponent>(coordinates);
+        while (existingNodes.MoveNext(out var existingNodeUid))
+        {
+            if (TryComp(existingNodeUid, out DesignNodeComponent? existingNodeComp) &&
+                existingNodeComp.BoundXeno == xeno)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private void OnXenoOrderConstructionAction(Entity<XenoConstructionComponent> xeno, ref XenoOrderConstructionActionEvent args)
